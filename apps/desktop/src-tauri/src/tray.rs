@@ -372,10 +372,14 @@ mod tests {
 
     #[test]
     fn parse_latest_session_id_prefers_active_then_first() {
-        let body = r#"{"sessions":[{"id":"idle-1","status":"idle"},{"id":"run-2","status":"running"}]}"#;
+        let body =
+            r#"{"sessions":[{"id":"idle-1","status":"idle"},{"id":"run-2","status":"running"}]}"#;
         assert_eq!(parse_latest_session_id(body).as_deref(), Some("run-2"));
         let only_idle = r#"{"sessions":[{"id":"idle-1","status":"idle"}]}"#;
-        assert_eq!(parse_latest_session_id(only_idle).as_deref(), Some("idle-1"));
+        assert_eq!(
+            parse_latest_session_id(only_idle).as_deref(),
+            Some("idle-1")
+        );
         assert_eq!(parse_latest_session_id(r#"{"sessions":[]}"#), None);
         assert_eq!(parse_latest_session_id("not json"), None);
     }

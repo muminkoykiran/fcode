@@ -78,6 +78,7 @@ This runs:
 - `cargo deny check`
 - `cargo xwin check --workspace --target x86_64-pc-windows-msvc`
 - Desktop `tsc --noEmit`, unit tests, Vite build, and Playwright E2E checks
+- `cargo fmt`, `clippy --locked`, and `test --locked` for the desktop crate in `apps/desktop/src-tauri`, which is its own Cargo workspace (Linux needs the [Tauri system packages](https://tauri.app/start/prerequisites/))
 - VitePress documentation site build and Playwright website E2E
 - Repository hygiene, brand/alpha, `zizmor`, and `actionlint` checks
 

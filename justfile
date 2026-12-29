@@ -29,6 +29,13 @@ desktop-check:
     pnpm --dir apps/desktop test
     pnpm --dir apps/desktop build
 
+# apps/desktop/src-tauri is its own Cargo workspace. Needs the frontend build
+# from desktop-check; the release-only sidecars are dropped from the config.
+desktop-rust-check:
+    cd apps/desktop/src-tauri && cargo fmt --check
+    cd apps/desktop/src-tauri && TAURI_CONFIG='{"bundle":{"externalBin":[]}}' cargo clippy --locked --all-targets -- -D warnings
+    cd apps/desktop/src-tauri && TAURI_CONFIG='{"bundle":{"externalBin":[]}}' cargo test --locked
+
 desktop-e2e:
     pnpm --dir apps/desktop build
     pnpm --dir apps/desktop test:e2e
@@ -68,7 +75,7 @@ website-e2e:
     pnpm --dir website build
     pnpm --dir website test:e2e
 
-ci: fmt-check lint test deny win-check desktop-check desktop-e2e docs-check brand-check hygiene-check language-check bindings-check release-fidelity-check website-check website-e2e ci-hardening
+ci: fmt-check lint test deny win-check desktop-check desktop-rust-check desktop-e2e docs-check brand-check hygiene-check language-check bindings-check release-fidelity-check website-check website-e2e ci-hardening
     @echo "ALL LOCAL CI GATES PASSED"
 
 verify-release-candidate: ci

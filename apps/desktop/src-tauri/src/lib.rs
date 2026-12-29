@@ -13,8 +13,8 @@ use std::io::{Read, Write};
 use std::net::ToSocketAddrs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
 use std::sync::mpsc::{sync_channel, SyncSender};
+use std::sync::Arc;
 use std::sync::Mutex;
 
 use ignore::WalkBuilder;
@@ -340,7 +340,10 @@ async fn ensure_daemon_running() {
         cmd.arg("--db")
             .arg(data.join("fcode.sqlite3"))
             .arg("--http")
-            .arg(format!("127.0.0.1:{}", fcode_protocol::profile::http_port()))
+            .arg(format!(
+                "127.0.0.1:{}",
+                fcode_protocol::profile::http_port()
+            ))
             .env(
                 "FCODE_PROFILE",
                 fcode_protocol::profile::active_profile().as_str(),
@@ -608,10 +611,7 @@ async fn daemon_stream(
     // Registration and pending-stop consumption happen under one lock, so a
     // stop can never slip between the two and leave this stream running.
     let cancelled = {
-        let mut registry = state
-            .streams
-            .lock()
-            .map_err(|error| error.to_string())?;
+        let mut registry = state.streams.lock().map_err(|error| error.to_string())?;
         match registry.register(&stream_id) {
             Some(cancelled) => cancelled,
             None => return Ok(()),
@@ -626,10 +626,7 @@ async fn daemon_stream(
 
 #[tauri::command]
 #[specta::specta]
-fn daemon_stream_stop(
-    state: State<'_, DesktopState>,
-    stream_id: String,
-) -> Result<(), String> {
+fn daemon_stream_stop(state: State<'_, DesktopState>, stream_id: String) -> Result<(), String> {
     state
         .streams
         .lock()
@@ -674,12 +671,7 @@ async fn forward_daemon_stream(
     }
     let mut decoder = fcode_provider::SseStreamDecoder::new();
     while !cancelled.load(Ordering::Relaxed) {
-        match tokio::time::timeout(
-            std::time::Duration::from_millis(200),
-            response.chunk(),
-        )
-        .await
-        {
+        match tokio::time::timeout(std::time::Duration::from_millis(200), response.chunk()).await {
             Ok(Ok(Some(chunk))) => {
                 let events = decoder.feed(&chunk).map_err(|error| error.to_string())?;
                 if !forward_stream_events(events, on_event) {
@@ -1421,19 +1413,15 @@ fn spawn_shell(
             }
         }
     });
-    state
-        .pty
-        .lock()
-        .map_err(|error| error.to_string())?
-        .insert(
-            window_label,
-            PtyState {
-                _master: pair.master,
-                child,
-                writer: tx,
-                reader: Some(reader),
-            },
-        );
+    state.pty.lock().map_err(|error| error.to_string())?.insert(
+        window_label,
+        PtyState {
+            _master: pair.master,
+            child,
+            writer: tx,
+            reader: Some(reader),
+        },
+    );
     Ok(())
 }
 
@@ -1953,7 +1941,7 @@ fn spawn_project_terminal(path: &Path) -> Result<(), String> {
             .creation_flags(CREATE_NEW_CONSOLE)
             .spawn()
             .map_err(|error| format!("cannot open terminal: {error}"))?;
-        return Ok(());
+        Ok(())
     }
     #[cfg(target_os = "macos")]
     {
@@ -1963,7 +1951,7 @@ fn spawn_project_terminal(path: &Path) -> Result<(), String> {
             .arg(path)
             .spawn()
             .map_err(|error| format!("cannot open terminal: {error}"))?;
-        return Ok(());
+        Ok(())
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
@@ -2356,7 +2344,10 @@ async fn shutdown_daemon_for_update() {
     {
         if let Ok(pid) = std::fs::read_to_string(data_dir().join("daemon.pid"))
             .map(|text| text.trim().to_string())
-            .and_then(|text| text.parse::<u32>().map_err(|_| std::io::Error::other("pid")))
+            .and_then(|text| {
+                text.parse::<u32>()
+                    .map_err(|_| std::io::Error::other("pid"))
+            })
         {
             use std::os::windows::process::CommandExt;
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;

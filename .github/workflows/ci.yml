@@ -168,7 +168,7 @@ jobs:
   desktop:
     name: Desktop · ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     strategy:
@@ -202,6 +202,47 @@ jobs:
 
       - name: Production build
         run: pnpm --dir apps/desktop build
+
+      # apps/desktop/src-tauri is its own Cargo workspace, so the root Rust
+      # job never reaches it. These steps need the frontend build above.
+      - name: Install Tauri system packages
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Install Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal -c rustfmt -c clippy
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Format (desktop crate)
+        working-directory: apps/desktop/src-tauri
+        run: cargo fmt --check
+
+      # The sidecar binaries are staged only for release builds, so drop them
+      # from the bundle config while checking the crate.
+      - name: Clippy (desktop crate)
+        working-directory: apps/desktop/src-tauri
+        env:
+          TAURI_CONFIG: '{"bundle":{"externalBin":[]}}'
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests (desktop crate)
+        working-directory: apps/desktop/src-tauri
+        env:
+          TAURI_CONFIG: '{"bundle":{"externalBin":[]}}'
+        run: cargo test --locked
 
   eval:
     name: Black-box eval · ${{ matrix.os }}
